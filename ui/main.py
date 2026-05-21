@@ -7,6 +7,7 @@ import roop.utilities as util
 import ui.globals as uii
 
 from ui.tabs.faceswap_tab import faceswap_tab
+from ui.tabs.keymoments_tab import keymoments_tab
 from ui.tabs.livecam_tab import livecam_tab
 from ui.tabs.facemgr_tab import facemgr_tab
 from ui.tabs.extras_tab import extras_tab
@@ -58,16 +59,22 @@ def run():
     while run_server:
         server_name = roop.globals.CFG.server_name
         if server_name is None or len(server_name) < 1:
-            server_name = None
+            server_name = "127.0.0.1"
         server_port = roop.globals.CFG.server_port
         if server_port <= 0:
             server_port = None
-        ssl_verify = False if server_name == '0.0.0.0' else True
+        
+        # In newer Gradio, ssl_verify should be True/False, but sometimes causing issues with share
+        ssl_verify = True
+        if server_name == '0.0.0.0':
+            ssl_verify = False
+
         with gr.Blocks(title=f'{roop.metadata.name} {roop.metadata.version}', theme=roop.globals.CFG.selected_theme, css=mycss, delete_cache=(60, 86400)) as ui:
             with gr.Row(variant='compact'):
                     gr.Markdown(f"### [{roop.metadata.name} {roop.metadata.version}](https://github.com/DJHanceNL/Future-Roop)")
                     gr.HTML(util.create_version_html(), elem_id="versions")
             faceswap_tab()
+            keymoments_tab()
             livecam_tab()
             facemgr_tab()
             extras_tab()
@@ -76,7 +83,15 @@ def run():
 
         uii.ui_restart_server = False
         try:
-            ui.queue().launch(inbrowser=launch_browser, server_name=server_name, server_port=server_port, share=roop.globals.CFG.server_share, ssl_verify=ssl_verify, prevent_thread_lock=True, show_error=True)
+            ui.queue().launch(
+                inbrowser=launch_browser, 
+                server_name=server_name, 
+                server_port=server_port, 
+                share=roop.globals.CFG.server_share, 
+                ssl_verify=ssl_verify, 
+                prevent_thread_lock=True, 
+                show_error=True
+            )
         except Exception as e:
             print(f'Exception {e} when launching Gradio Server!')
             uii.ui_restart_server = True

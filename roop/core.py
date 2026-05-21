@@ -3,9 +3,10 @@
 import os
 import sys
 import shutil
-# single thread doubles cuda performance - needs to be set before torch import
-if any(arg.startswith('--execution-provider') for arg in sys.argv):
-    os.environ['OMP_NUM_THREADS'] = '1'
+
+# Single thread per session doubles performance when using multiple threads - needs to be set before torch/onnxruntime import
+os.environ['OMP_NUM_THREADS'] = '1'
+os.environ['MKL_NUM_THREADS'] = '1'
 
 import warnings
 from typing import List
@@ -15,6 +16,7 @@ import torch
 import onnxruntime
 import pathlib
 import argparse
+import psutil
 
 from time import time
 
@@ -93,7 +95,7 @@ def suggest_execution_threads() -> int:
         return 1
     if 'ROCMExecutionProvider' in roop.globals.execution_providers:
         return 1
-    return 8
+    return psutil.cpu_count(logical=False) or 4
 
 
 def limit_resources() -> None:

@@ -13,3 +13,4 @@ config.yaml
 run.bat
 venv
 start.sh
+.aider*

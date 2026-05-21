@@ -193,6 +193,7 @@ class ProcessMgr():
 
 
     def process_frames(self, source_files: List[str], target_files: List[str], current_files, update: Callable[[], None]) -> None:
+        frame_counter = 0
         for f in current_files:
             if not roop.globals.processing:
                 return
@@ -210,8 +211,23 @@ class ProcessMgr():
                     i = source_files.index(f)
                     # Also let numpy write the file to support utf-8/16 filenames
                     cv2.imencode(f'.{roop.globals.CFG.output_image_format}',resimg)[1].tofile(target_files[i])
-            if update:
+            # Memory limit check (16 GB total, use 12 GB safe threshold)
+            if not self._check_memory():
+                roop.globals.processing = False
+                update_status('Memory limit exceeded, aborting processing.')
+                return
+            frame_counter += 1
+            if update and frame_counter % 5 == 0:
                 update()
+            # Cleanup to prevent memory buildup
+            import gc
+            gc.collect()
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
 
 
 

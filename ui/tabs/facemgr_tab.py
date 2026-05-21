@@ -24,7 +24,7 @@ def facemgr_tab() -> None:
         with gr.Row():
             videoimagefst = gr.Image(label="Cut face from video frame", height=576, interactive=False, visible=True, format="jpeg")
         with gr.Row():
-            frame_num_fst = gr.Slider(1, 1, value=1, label="Frame Number", info='0:00:00', step=1.0, interactive=False)
+            frame_num_fst = gr.Slider(1, 2, value=1, label="Frame Number", info='0:00:00', step=1.0, interactive=False)
             fb_cutfromframe = gr.Button("Use faces from this frame", variant='secondary', interactive=False)
         with gr.Row():
             fb_facesetfile = gr.Files(label='Faceset', file_count='single', file_types=['.fsz'], interactive=True)
@@ -54,11 +54,17 @@ def facemgr_tab() -> None:
 def on_faceset_changed(faceset, progress=gr.Progress()) -> List[Frame]:
     global thumbs, images
 
-    if faceset is None:
+    if faceset is None or len(faceset) < 1:
         return thumbs
 
     thumbs.clear()
-    filename = faceset.name
+    images.clear()
+    
+    if isinstance(faceset, list):
+        f = faceset[0]
+        filename = f.path if hasattr(f, "path") else str(f)
+    else:
+        filename = faceset.path if hasattr(faceset, "path") else str(faceset)
         
     if filename.lower().endswith('fsz'):
         progress(0, desc="Retrieving faces from Faceset File", )      
@@ -91,7 +97,7 @@ def on_fb_files_changed(inputfiles, progress=gr.Progress()) -> Tuple[List[Frame]
     video_image = None
     cut_button = None
     for f in inputfiles:
-        source_path = f.name
+        source_path = f.path if hasattr(f, "path") else str(f)
         if util.has_image_extension(source_path):
             slider = gr.Slider(interactive=False)
             video_image = gr.Image(interactive=False)
@@ -125,7 +131,7 @@ def display_video_frame(filename: str, frame_num: int, total: int=0) -> Tuple[gr
     milliseconds = (secs - int(secs)) * 1000
     timeinfo = f"{int(hours):0>2}:{int(minutes):0>2}:{int(secs):0>2}.{int(milliseconds):0>3}"
     if total > 0:
-        return gr.Image(value=util.convert_to_gradio(current_frame), interactive=True), gr.Slider(info=timeinfo, minimum=1, maximum=total, interactive=True)  
+        return gr.Image(value=util.convert_to_gradio(current_frame), interactive=True), gr.Slider(info=timeinfo, minimum=1, maximum=total if total > 1 else 1.01, interactive=True)  
     return gr.Image(value=util.convert_to_gradio(current_frame), interactive=True), gr.Slider(info=timeinfo, interactive=True)  
 
 
@@ -136,7 +142,8 @@ def on_face_selected(evt: gr.SelectData) -> None:
         selected_face_index = evt.index
 
 def on_frame_num_fst_changed(inputfiles: List[gr.Files], frame_num: int) -> Frame:
-    filename = inputfiles[0].name
+    f = inputfiles[0]
+    filename = f.path if hasattr(f, "path") else str(f)
     video_image, _ = display_video_frame(filename, frame_num, 0)
     return video_image
 
@@ -144,7 +151,8 @@ def on_frame_num_fst_changed(inputfiles: List[gr.Files], frame_num: int) -> Fram
 def on_cutfromframe_clicked(inputfiles: List[gr.Files], frame_num: int) -> List[Frame]:
     global thumbs
 
-    filename = inputfiles[0].name
+    f = inputfiles[0]
+    filename = f.path if hasattr(f, "path") else str(f)
     SELECTION_FACES_DATA = extract_face_images(filename,  (True, frame_num), 0.5)
     for f in SELECTION_FACES_DATA:
         image = f[1]

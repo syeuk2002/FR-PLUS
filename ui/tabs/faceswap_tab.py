@@ -156,7 +156,7 @@ def faceswap_tab():
                     bt_refresh_preview = gr.Button("🔄 Refresh", variant='secondary', size='sm')
                     bt_use_face_from_preview = gr.Button("Use Face from this Frame", variant='primary', size='sm')
                 with gr.Row():
-                    preview_frame_num = gr.Slider(1, 1, value=1, label="Frame Number", info='0:00:00', step=1.0, interactive=True)
+                    preview_frame_num = gr.Slider(1, 2, value=1, label="Frame Number", info='0:00:00', step=1.0, interactive=True)
                 with gr.Row():
                     text_frame_clip = gr.Markdown('Processing frame range [0 - 0]')
                     set_frame_start = gr.Button("⬅ Set as Start", size='sm')
@@ -266,7 +266,24 @@ def faceswap_tab():
     preview_frame_num.release(fn=on_preview_frame_changed, inputs=previewinputs, outputs=previewoutputs, show_progress='hidden', )
     bt_use_face_from_preview.click(fn=on_use_face_from_selected, show_progress='full', inputs=[bt_destfiles, preview_frame_num], outputs=[dynamic_face_selection, face_selection, target_faces, selected_face_detection])
     set_frame_start.click(fn=on_set_frame, inputs=[set_frame_start, preview_frame_num], outputs=[text_frame_clip])
+
     set_frame_end.click(fn=on_set_frame, inputs=[set_frame_end, preview_frame_num], outputs=[text_frame_clip])
+
+    # Assign components to ui.globals for external tab access
+    ui.globals.ui_chk_showmaskoffsets = chk_showmaskoffsets
+    ui.globals.ui_chk_restoreoriginalmouth = chk_restoreoriginalmouth
+    ui.globals.ui_selected_mask_engine = selected_mask_engine
+    ui.globals.ui_clip_text = clip_text
+    ui.globals.ui_selected_face_detection = selected_face_detection
+    ui.globals.ui_num_swap_steps = num_swap_steps
+    ui.globals.ui_max_face_distance = max_face_distance
+    ui.globals.ui_no_face_action = no_face_action
+    ui.globals.ui_vr_mode = vr_mode
+    ui.globals.ui_autorotate = autorotate
+    ui.globals.ui_maskimage = maskimage
+    ui.globals.ui_target_faces = target_faces
+
+
 
 
 def on_mask_top_changed(mask_offset):
@@ -323,7 +340,7 @@ def on_srcfile_changed(srcfiles, progress=gr.Progress()):
         return gr.Column(visible=False), None, ui.globals.ui_input_thumbs, None
 
     for f in srcfiles:    
-        source_path = f.name
+        source_path = f.path if hasattr(f, "path") else str(f)
         if source_path.lower().endswith('fsz'):
             progress(0, desc="Retrieving faces from Faceset File")      
             unzipfolder = os.path.join(os.environ["TEMP"], 'faceset')
@@ -453,7 +470,8 @@ def on_use_face_from_selected(files, frame_num):
     IS_INPUT = False
     thumbs = []
     
-    roop.globals.target_path = files[selected_preview_index].name
+    target_file = files[selected_preview_index]
+    roop.globals.target_path = target_file.path if hasattr(target_file, "path") else str(target_file)
     if util.is_image(roop.globals.target_path) and not roop.globals.target_path.lower().endswith(('gif')):
         SELECTION_FACES_DATA = extract_face_images(roop.globals.target_path,  (False, 0))
         if len(SELECTION_FACES_DATA) > 0:
@@ -531,7 +549,8 @@ def on_preview_frame_changed(swap_model, frame_num, files, fake_preview, enhance
     if files is None or selected_preview_index >= len(files) or frame_num is None:
         return None,None, gr.Slider(info=timeinfo)
 
-    filename = files[selected_preview_index].name
+    preview_file = files[selected_preview_index]
+    filename = preview_file.path if hasattr(preview_file, "path") else str(preview_file)
     if util.is_video(filename) or filename.lower().endswith('gif'):
         current_frame = get_video_frame(filename, frame_num)
         if current_video_fps == 0:
@@ -631,7 +650,8 @@ def on_preview_mask(swap_model, frame_num, files, clip_text, mask_engine):
     if is_processing or files is None or selected_preview_index >= len(files) or clip_text is None or frame_num is None:
         return None
         
-    filename = files[selected_preview_index].name
+    preview_file = files[selected_preview_index]
+    filename = preview_file.path if hasattr(preview_file, "path") else str(preview_file)
     if util.is_video(filename) or filename.lower().endswith('gif'):
         current_frame = get_video_frame(filename, frame_num
                                         )
@@ -758,7 +778,7 @@ def on_destfiles_changed(destfiles):
 
     if destfiles is None or len(destfiles) < 1:
         list_files_process.clear()
-        return gr.Slider(value=1, maximum=1, info='0:00:00'), ''
+        return gr.Slider(value=1, maximum=1.01, info='0:00:00'), ''
     
     for f in destfiles:
         list_files_process.append(ProcessEntry(f.name, 0,0, 0))
@@ -780,7 +800,7 @@ def on_destfiles_changed(destfiles):
     list_files_process[idx].endframe = total_frames
     if total_frames > 1:
         return gr.Slider(value=1, maximum=total_frames, info='0:00:00'), gen_processing_text(list_files_process[idx].startframe,list_files_process[idx].endframe)
-    return gr.Slider(value=1, maximum=total_frames, info='0:00:00'), ''
+    return gr.Slider(value=1, maximum=1.01, info='0:00:00'), ''
 
 
 def on_destfiles_selected(evt: gr.SelectData):
@@ -801,7 +821,7 @@ def on_destfiles_selected(evt: gr.SelectData):
     
     if total_frames > 1:
         return gr.Slider(value=list_files_process[idx].startframe, maximum=total_frames, info='0:00:00'), gen_processing_text(list_files_process[idx].startframe,list_files_process[idx].endframe), fps
-    return gr.Slider(value=1, maximum=total_frames, info='0:00:00'), gen_processing_text(0,0), fps
+    return gr.Slider(value=1, maximum=1.01, info='0:00:00'), gen_processing_text(0,0), fps
 
 
 def on_resultfiles_selected(evt: gr.SelectData, files):

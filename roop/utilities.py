@@ -14,7 +14,6 @@ import cv2
 import zipfile
 import traceback
 import threading
-import threading
 import random
 
 from typing import Union, Any
@@ -294,8 +293,8 @@ def prepare_for_batch(target_files) -> str:
         shutil.rmtree(tempfolder)
     Path(tempfolder).mkdir(parents=True, exist_ok=True)
     for f in target_files:
-        newname = os.path.basename(f.name)
-        shutil.move(f.name, os.path.join(tempfolder, newname))
+        newname = os.path.basename(f.path)
+        shutil.move(f.path, os.path.join(tempfolder, newname))
     return tempfolder
 
 
